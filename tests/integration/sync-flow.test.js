@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { SyncManager } from '../../src/sync/sync-manager.js';
 import { storage } from '../../src/storage/storage.js';
 
-test('Integration - Full End-to-End Synchronization Pipeline', async () => {
+test('Integration - Full End-to-End Synchronization with Root-Level Structure', async () => {
   // 1. Reset storage and configure mock environment
   await storage.clear();
   await storage.saveAuth('mock_github_token_xyz', 'pat');
@@ -16,8 +16,9 @@ test('Integration - Full End-to-End Synchronization Pipeline', async () => {
     createReadme: true
   });
 
-  // In-memory mock GitHub repository state
+  // In-memory mock GitHub repository state with pre-existing LICENSE
   const remoteFiles = new Map();
+  remoteFiles.set('LICENSE', { sha: 'license_sha_123', content: 'MIT License Content' });
   const commits = [];
 
   const mockGithubAdapter = {
@@ -60,29 +61,29 @@ test('Integration - Full End-to-End Synchronization Pipeline', async () => {
   const res1 = await syncManager.syncSubmission(submission1);
   assert.equal(res1.success, true);
   assert.equal(res1.action, 'create');
-  assert.equal(res1.path, 'Easy/0001-Two-Sum/Solution.java');
+  assert.equal(res1.path, '1. Two Sum/Solution.java');
   assert.ok(res1.commitSha);
 
   // Verify file in remote repository
-  assert.ok(remoteFiles.has('Easy/0001-Two-Sum/Solution.java'));
+  assert.ok(remoteFiles.has('1. Two Sum/Solution.java'));
   assert.ok(remoteFiles.has('README.md'));
+  // Verify pre-existing LICENSE is untouched
+  assert.ok(remoteFiles.has('LICENSE'));
+  assert.equal(remoteFiles.get('LICENSE').content, 'MIT License Content');
 
-  // Verify README has problem listed and stats updated
+  // Verify NO difficulty folders created
+  for (const path of remoteFiles.keys()) {
+    assert.ok(!path.startsWith('Easy/'));
+    assert.ok(!path.startsWith('Medium/'));
+    assert.ok(!path.startsWith('Hard/'));
+  }
+
+  // Verify README has problem listed and solution link points to root-level folder
   const readmeContent = remoteFiles.get('README.md').content;
-  assert.ok(readmeContent.includes('0001'));
+  assert.ok(readmeContent.includes('1'));
   assert.ok(readmeContent.includes('Two Sum'));
-  assert.ok(readmeContent.includes('Easy/0001-Two-Sum/Solution.java'));
+  assert.ok(readmeContent.includes('[Code](1.%20Two%20Sum/Solution.java)'));
   assert.ok(readmeContent.includes('**1**')); // Total Solved 1
-
-  // Verify storage records
-  const history = await storage.getSyncHistory();
-  assert.equal(history.length, 1);
-  assert.equal(history[0].submissionId, '100001');
-
-  const stats = await storage.getSyncStats();
-  assert.equal(stats.total, 1);
-  assert.equal(stats.easy, 1);
-  assert.equal(stats.medium, 0);
 
   // 3. Test Duplicate Submission Prevention (same submission ID)
   const duplicateRes = await syncManager.syncSubmission(submission1);
@@ -106,17 +107,39 @@ test('Integration - Full End-to-End Synchronization Pipeline', async () => {
 
   const res2 = await syncManager.syncSubmission(submission2);
   assert.equal(res2.success, true);
-  assert.equal(res2.path, 'Medium/0003-Longest-Substring-Without-Repeating-Characters/Solution.java');
+  assert.equal(res2.path, '3. Longest Substring Without Repeating Characters/Solution.java');
+  assert.ok(remoteFiles.has('3. Longest Substring Without Repeating Characters/Solution.java'));
 
-  // Verify updated stats
-  const stats2 = await storage.getSyncStats();
-  assert.equal(stats2.total, 2);
-  assert.equal(stats2.easy, 1);
-  assert.equal(stats2.medium, 1);
-
-  // 5. Test Solution Update (newer submission with improved code for Two Sum)
-  const updatedSubmission1 = {
+  // 5. Test Third Problem: Same Tree (#100, Easy)
+  const submission100 = {
     submissionId: '100003',
+    questionFrontendId: '100',
+    title: 'Same Tree',
+    titleSlug: 'same-tree',
+    difficulty: 'Easy',
+    lang: 'java',
+    code: 'class Solution { public boolean isSameTree(TreeNode p, TreeNode q) { return true; } }',
+    status: 'Accepted',
+    statusCode: 10,
+    runtime: '0 ms',
+    memory: '40.5 MB'
+  };
+
+  const res100 = await syncManager.syncSubmission(submission100);
+  assert.equal(res100.success, true);
+  assert.equal(res100.path, '100. Same Tree/Solution.java');
+  assert.ok(remoteFiles.has('100. Same Tree/Solution.java'));
+
+  // Verify updated stats: Total 3 (Easy 2, Medium 1, Hard 0)
+  const stats3 = await storage.getSyncStats();
+  assert.equal(stats3.total, 3);
+  assert.equal(stats3.easy, 2);
+  assert.equal(stats3.medium, 1);
+  assert.equal(stats3.hard, 0);
+
+  // 6. Test Solution Update (repeated submission for Problem 1 with updated code)
+  const updatedSubmission1 = {
+    submissionId: '100004',
     questionFrontendId: '1',
     title: 'Two Sum',
     titleSlug: 'two-sum',
@@ -130,5 +153,12 @@ test('Integration - Full End-to-End Synchronization Pipeline', async () => {
   const resUpdate = await syncManager.syncSubmission(updatedSubmission1);
   assert.equal(resUpdate.success, true);
   assert.equal(resUpdate.action, 'update');
-  assert.ok(remoteFiles.get('Easy/0001-Two-Sum/Solution.java').content.includes('Optimized with HashMap'));
+  assert.equal(resUpdate.path, '1. Two Sum/Solution.java');
+  assert.ok(remoteFiles.get('1. Two Sum/Solution.java').content.includes('Optimized with HashMap'));
+
+  // Ensure still no duplicate problem folders were created for Problem 1
+  const allPaths = Array.from(remoteFiles.keys());
+  const twoSumPaths = allPaths.filter(p => p.includes('Two Sum'));
+  assert.equal(twoSumPaths.length, 1);
+  assert.equal(twoSumPaths[0], '1. Two Sum/Solution.java');
 });

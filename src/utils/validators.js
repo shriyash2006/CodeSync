@@ -44,7 +44,7 @@ export function validateSubmission(submission) {
     return { valid: false, error: 'Invalid submission data.' };
   }
 
-  const { submissionId, code, lang, questionFrontendId, title, titleSlug, difficulty, status } = submission;
+  const { submissionId, code, lang, questionFrontendId, title, titleSlug, status } = submission;
 
   if (!submissionId) {
     return { valid: false, error: 'Missing submission ID.' };
@@ -62,8 +62,13 @@ export function validateSubmission(submission) {
     return { valid: false, error: 'Language is required.' };
   }
 
-  if (!title || !titleSlug) {
-    return { valid: false, error: 'Problem title and slug are required.' };
+  const qNum = String(questionFrontendId !== undefined && questionFrontendId !== null ? questionFrontendId : '').trim();
+  if (!qNum || qNum === '0') {
+    return { valid: false, error: 'Problem question number is required and cannot be empty or 0.' };
+  }
+
+  if (!title || typeof title !== 'string' || title.trim().length === 0) {
+    return { valid: false, error: 'Problem title is required.' };
   }
 
   return { valid: true };

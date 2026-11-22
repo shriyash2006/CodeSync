@@ -169,12 +169,28 @@ async function handleMessage(message, sender) {
             continue;
           }
 
+          let title = details.question ? details.question.title : item.title;
+          let titleSlug = details.question ? details.question.titleSlug : item.titleSlug;
+          let questionFrontendId = details.question ? details.question.questionFrontendId : null;
+          let difficulty = details.question ? details.question.difficulty : 'Medium';
+
+          if ((!questionFrontendId || questionFrontendId === '0') && titleSlug) {
+            try {
+              const qMeta = await leetcodeAdapter.getQuestionDetails(titleSlug);
+              if (qMeta) {
+                questionFrontendId = qMeta.questionFrontendId;
+                title = qMeta.title || title;
+                difficulty = qMeta.difficulty || difficulty;
+              }
+            } catch {}
+          }
+
           const submissionObj = {
             submissionId: String(item.submissionId),
-            title: details.question ? details.question.title : item.title,
-            titleSlug: details.question ? details.question.titleSlug : item.titleSlug,
-            questionFrontendId: details.question ? details.question.questionFrontendId : '0',
-            difficulty: details.question ? details.question.difficulty : 'Medium',
+            title,
+            titleSlug,
+            questionFrontendId: String(questionFrontendId || '0'),
+            difficulty,
             code: details.code,
             lang: details.lang ? details.lang.name : 'java',
             status: 'Accepted',

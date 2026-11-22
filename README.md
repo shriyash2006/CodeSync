@@ -11,16 +11,16 @@ A developer-focused Chrome extension (Manifest V3) that automatically synchroniz
 - **Repository Structure:**
   ```text
   Leetcode-Solutions/
+    LICENSE
     README.md
-    Easy/
-      0001-Two-Sum/
-        Solution.java
-    Medium/
-      0003-Longest-Substring-Without-Repeating-Characters/
-        Solution.java
-    Hard/
-      0004-Median-of-Two-Sorted-Arrays/
-        Solution.java
+    100. Same Tree/
+      Solution.java
+    1. Two Sum/
+      Solution.java
+    3. Longest Substring Without Repeating Characters/
+      Solution.java
+    4. Median of Two Sorted Arrays/
+      Solution.java
   ```
 - **Duplicate Prevention:** Avoids creating redundant commits if a submission ID or identical code has already been synchronized.
 - **README Automation:** Safely maintains problem counts, statistics, and a markdown table between section markers (`<!-- CODESYNC_SECTION_START -->` / `<!-- CODESYNC_SECTION_END -->`), preserving all custom notes.

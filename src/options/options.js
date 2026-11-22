@@ -36,6 +36,25 @@ document.addEventListener('DOMContentLoaded', async () => {
   const readmeToggle = document.getElementById('readmeToggle');
   const btnSaveRepoConfig = document.getElementById('btnSaveRepoConfig');
   const btnTestRepoAccess = document.getElementById('btnTestRepoAccess');
+  const structurePreview = document.getElementById('structurePreview');
+
+  function updateStructurePreview(repoFullName) {
+    if (!structurePreview) return;
+    const cleanName = (repoFullName || 'Leetcode-Solutions').split('/').pop() || 'Leetcode-Solutions';
+    structurePreview.textContent = `${cleanName}/
+  LICENSE
+  README.md
+  100. Same Tree/
+    Solution.java
+  1. Two Sum/
+    Solution.java
+  3. Longest Substring Without Repeating Characters/
+    Solution.java`;
+  }
+
+  repoInput.addEventListener('input', () => {
+    updateStructurePreview(repoInput.value.trim());
+  });
 
   // Elements: LeetCode & Preferences
   const leetcodeUsernameInput = document.getElementById('leetcodeUsernameInput');
@@ -103,6 +122,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       repoInput.value = config.repository || 'shriyash2006/Leetcode-Solutions';
       branchInput.value = config.branch || 'main';
       readmeToggle.checked = config.createReadme !== false;
+      updateStructurePreview(repoInput.value);
 
       // LeetCode Preferences
       leetcodeUsernameInput.value = config.leetcodeUsername || 'SHRIYASH_SAHU';

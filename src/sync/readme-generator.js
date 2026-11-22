@@ -1,8 +1,9 @@
 /**
  * CodeSync README Generator
  * Generates and merges problem indices and statistics into README.md without destroying user content.
+ * Links solutions directly to the root-level folder structure: "{questionNumber}. {problemTitle}/Solution.java"
  */
-import { padQuestionId, normalizeDifficulty } from '../utils/formatters.js';
+import { normalizeDifficulty } from '../utils/formatters.js';
 
 export const SECTION_START = '<!-- CODESYNC_SECTION_START -->';
 export const SECTION_END = '<!-- CODESYNC_SECTION_END -->';
@@ -27,15 +28,16 @@ export class ReadmeGenerator {
     });
 
     const rows = sorted.map((p) => {
-      const padded = padQuestionId(p.questionFrontendId);
+      const qNum = String(p.questionFrontendId || '0');
       const diff = normalizeDifficulty(p.difficulty);
       const lang = p.lang || 'Java';
       const link = p.path ? `[Code](${encodeURI(p.path)})` : '-';
+      const titleDisplay = p.title || `Problem ${qNum}`;
       const leetcodeLink = p.titleSlug
-        ? `[${p.title || padded}](https://leetcode.com/problems/${p.titleSlug}/)`
-        : p.title;
+        ? `[${titleDisplay}](https://leetcode.com/problems/${p.titleSlug}/)`
+        : titleDisplay;
 
-      return `| ${padded} | ${leetcodeLink} | ${diff} | ${lang} | ${link} |`;
+      return `| ${qNum} | ${leetcodeLink} | ${diff} | ${lang} | ${link} |`;
     });
 
     const tableContent = rows.length > 0
@@ -88,15 +90,14 @@ ${block}
 Leetcode-Solutions/
 ├── README.md
 ├── LICENSE
-├── Easy/
-│   └── 0001-Two-Sum/
-│       └── Solution.java
-├── Medium/
-│   └── 0003-Longest-Substring-Without-Repeating-Characters/
-│       └── Solution.java
-└── Hard/
-    └── 0004-Median-of-Two-Sorted-Arrays/
-        └── Solution.java
+├── 1. Two Sum/
+│   └── Solution.java
+├── 3. Longest Substring Without Repeating Characters/
+│   └── Solution.java
+├── 4. Median of Two Sorted Arrays/
+│   └── Solution.java
+└── 100. Same Tree/
+    └── Solution.java
 \`\`\`
 
 ## 🚀 How to Run Solutions Locally
@@ -105,7 +106,7 @@ Every Java solution is self-contained. To compile and run:
 
 \`\`\`bash
 # Navigate to the problem directory
-cd Easy/0001-Two-Sum
+cd "100. Same Tree"
 
 # Compile
 javac Solution.java

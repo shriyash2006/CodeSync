@@ -104,7 +104,7 @@ test('GitHubAdapter - Contents API (GET and PUT)', async () => {
         headers: new Headers(),
         json: async () => ({
           commit: { sha: 'sha_new_commit', message: putBody.message },
-          content: { sha: 'sha_new_blob', path: 'Easy/0001-Two-Sum/Solution.java' }
+          content: { sha: 'sha_new_blob', path: '1. Two Sum/Solution.java' }
         })
       };
     }
@@ -113,7 +113,7 @@ test('GitHubAdapter - Contents API (GET and PUT)', async () => {
       headers: new Headers(),
       json: async () => ({
         sha: 'sha_existing_blob',
-        path: 'Easy/0001-Two-Sum/Solution.java',
+        path: '1. Two Sum/Solution.java',
         content: utf8ToBase64(content),
         encoding: 'base64'
       })
@@ -123,7 +123,7 @@ test('GitHubAdapter - Contents API (GET and PUT)', async () => {
   const adapter = new GitHubAdapter(mockFetch);
 
   // 1. GET Contents
-  const file = await adapter.getFile('token123', 'shriyash2006', 'Leetcode-Solutions', 'Easy/0001-Two-Sum/Solution.java', 'main');
+  const file = await adapter.getFile('token123', 'shriyash2006', 'Leetcode-Solutions', '1. Two Sum/Solution.java', 'main');
   assert.equal(file.exists, true);
   assert.equal(file.content, content);
   assert.equal(file.sha, 'sha_existing_blob');
@@ -133,7 +133,7 @@ test('GitHubAdapter - Contents API (GET and PUT)', async () => {
     'token123',
     'shriyash2006',
     'Leetcode-Solutions',
-    'Easy/0001-Two-Sum/Solution.java',
+    '1. Two Sum/Solution.java',
     content,
     'feat(leetcode): add Two Sum solution',
     'main',

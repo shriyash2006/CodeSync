@@ -62,6 +62,12 @@ test('Validators - validateSubmission', () => {
   // Missing lang
   assert.equal(validateSubmission({ ...validSubmission, lang: null }).valid, false);
 
+  // Missing or zero question number
+  assert.equal(validateSubmission({ ...validSubmission, questionFrontendId: null }).valid, false);
+  assert.equal(validateSubmission({ ...validSubmission, questionFrontendId: '' }).valid, false);
+  assert.equal(validateSubmission({ ...validSubmission, questionFrontendId: '0' }).valid, false);
+
   // Missing title
   assert.equal(validateSubmission({ ...validSubmission, title: '' }).valid, false);
+  assert.equal(validateSubmission({ ...validSubmission, title: null }).valid, false);
 });

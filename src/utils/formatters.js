@@ -1,5 +1,7 @@
 /**
  * CodeSync Formatters
+ * Formats file paths, folder names, commit messages, and encodings.
+ * Generates root-level problem folders: "{questionNumber}. {problemTitle}/Solution.java"
  */
 import { LANGUAGE_METADATA } from './constants.js';
 
@@ -9,23 +11,45 @@ export function padQuestionId(id, length = 4) {
   return numeric ? numeric.padStart(length, '0') : String(id);
 }
 
-export function formatTitleSlug(title, titleSlug) {
-  if (title) {
-    return title
-      .trim()
-      .replace(/[^a-zA-Z0-9\s-]/g, '')
-      .split(/[\s-]+/)
-      .filter(Boolean)
-      .map(word => word.charAt(0).toUpperCase() + word.slice(1))
-      .join('-');
+/**
+ * Sanitizes problem title strictly for filesystem and Git path safety.
+ * Preserves original spacing, casing, punctuation, and wording.
+ * Only removes characters invalid in git/filesystem paths (such as slashes / and \).
+ */
+export function sanitizeTitle(title) {
+  if (!title || typeof title !== 'string') return '';
+  return title
+    .replace(/[\\/]/g, ' ')          // Forward/backward slashes would create unexpected subdirectories
+    .replace(/[\x00-\x1f\x7f]/g, '') // Control characters
+    .replace(/\s+/g, ' ')            // Normalize multiple consecutive spaces
+    .trim();
+}
+
+/**
+ * Generates folder name in the exact format:
+ * "{questionFrontendId}. {problemTitle}"
+ * e.g. "100. Same Tree", "1. Two Sum", "3. Longest Substring Without Repeating Characters"
+ */
+export function formatProblemFolderName(questionFrontendId, title, titleSlug) {
+  const qNum = String(questionFrontendId !== undefined && questionFrontendId !== null ? questionFrontendId : '').trim();
+  if (!qNum || qNum === '0') {
+    throw new Error('Valid LeetCode question number is required for folder generation.');
   }
-  if (titleSlug) {
-    return titleSlug
+
+  let cleanTitle = sanitizeTitle(title);
+  if (!cleanTitle && titleSlug) {
+    // Derive from titleSlug if title is missing: "same-tree" -> "Same Tree"
+    cleanTitle = titleSlug
       .split('-')
       .map(part => part.charAt(0).toUpperCase() + part.slice(1))
-      .join('-');
+      .join(' ');
   }
-  return 'Untitled-Problem';
+
+  if (!cleanTitle) {
+    throw new Error('Problem title is required for folder generation.');
+  }
+
+  return `${qNum}. ${cleanTitle}`;
 }
 
 export function normalizeDifficulty(diff) {
@@ -48,10 +72,26 @@ export function getFilenameForLanguage(lang, customFilename = null) {
   return `Solution.${ext}`;
 }
 
-export function generateProblemPath({ questionFrontendId, title, titleSlug, difficulty, lang }) {
+/**
+ * Generates root-level path: "{questionNumber}. {problemTitle}/Solution.java"
+ * Does NOT create Easy/, Medium/, or Hard/ parent directories.
+ */
+export function generateProblemPath({ questionFrontendId, title, titleSlug, lang, customFilename = null }) {
+  const folderName = formatProblemFolderName(questionFrontendId, title, titleSlug);
+  const filename = getFilenameForLanguage(lang, customFilename);
+  return `${folderName}/${filename}`;
+}
+
+/**
+ * Legacy path generator for backward compatibility checks
+ */
+export function generateLegacyProblemPath({ questionFrontendId, title, titleSlug, difficulty, lang }) {
   const diffFolder = normalizeDifficulty(difficulty);
   const paddedId = padQuestionId(questionFrontendId);
-  const slug = formatTitleSlug(title, titleSlug);
+  const slug = (titleSlug || title || 'problem')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '');
   const folderName = `${paddedId}-${slug}`;
   const filename = getFilenameForLanguage(lang);
   return `${diffFolder}/${folderName}/${filename}`;
