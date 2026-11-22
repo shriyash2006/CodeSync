@@ -60,3 +60,41 @@ test('SubmissionDetector - Metadata Enrichment with Mock Adapter', async () => {
   assert.equal(enriched.title, 'Two Sum');
   assert.equal(enriched.difficulty, 'Easy');
 });
+
+test('SubmissionDetector - Fallback to Document Title and Slug Capitalization', async () => {
+  const detector = new SubmissionDetector({ leetcodeAdapter: null });
+
+  // Simulate global document
+  globalThis.document = {
+    title: '42. Trapping Rain Water - LeetCode'
+  };
+
+  const raw = {
+    submissionId: '88888',
+    slug: 'trapping-rain-water',
+    status: 'Accepted',
+    statusCode: 10,
+    code: 'class Solution {}',
+    lang: 'java'
+  };
+
+  const enriched = await detector.enrichSubmission(raw);
+  assert.equal(enriched.questionFrontendId, '42');
+  assert.equal(enriched.title, 'Trapping Rain Water');
+
+  // Test slug capitalization when document is not matching
+  globalThis.document = { title: 'Some Other Page' };
+  const raw2 = {
+    submissionId: '77777',
+    slug: 'binary-tree-inorder-traversal',
+    status: 'Accepted',
+    statusCode: 10,
+    code: 'class Solution {}',
+    lang: 'java'
+  };
+  const enriched2 = await detector.enrichSubmission(raw2);
+  assert.equal(enriched2.title, 'Binary Tree Inorder Traversal');
+
+  delete globalThis.document;
+});
+

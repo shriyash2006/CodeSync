@@ -53,6 +53,24 @@ export class SubmissionDetector {
       }
     }
 
+    // Document title fallback for questionFrontendId and title (e.g. "1. Two Sum - LeetCode")
+    if ((!enriched.questionFrontendId || enriched.questionFrontendId === '0' || !enriched.title) && typeof document !== 'undefined' && document.title) {
+      const docMatch = document.title.match(/^(\d+)\.\s*(.*?)(?:\s*-\s*LeetCode|$)/i);
+      if (docMatch) {
+        if (!enriched.questionFrontendId || enriched.questionFrontendId === '0') {
+          enriched.questionFrontendId = docMatch[1].trim();
+        }
+        if (!enriched.title) {
+          enriched.title = docMatch[2].trim();
+        }
+      }
+    }
+
+    if (!enriched.title && (enriched.slug || enriched.titleSlug)) {
+      const s = enriched.slug || enriched.titleSlug;
+      enriched.title = s.split('-').map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
+    }
+
     // Fallback: If code is missing from interceptor, try fetching authenticated submissionDetails
     if (this.adapter && (!enriched.code || enriched.code.trim().length === 0) && enriched.submissionId) {
       try {

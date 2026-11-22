@@ -155,67 +155,104 @@ async function handleMessage(message, sender) {
         return { success: true, syncedCount: 0, results: [] };
       }
 
-      const results = [];
-      for (const item of items) {
+      // Query open LeetCode tabs or open a background tab to carry authenticated session
+      let openTabs = [];
+      try {
+        openTabs = await chrome.tabs.query({ url: '*://*.leetcode.com/*' });
+      } catch {}
+
+      let temporaryTab = null;
+      if (!openTabs || openTabs.length === 0) {
         try {
-          // Fetch submission details with code
-          const details = await leetcodeAdapter.getSubmissionDetails(item.submissionId);
-          if (!details || !details.code) {
+          temporaryTab = await chrome.tabs.create({ url: 'https://leetcode.com', active: false });
+          await new Promise((resolve) => {
+            const listener = (tabId, info) => {
+              if (tabId === temporaryTab.id && info.status === 'complete') {
+                chrome.tabs.onUpdated.removeListener(listener);
+                resolve();
+              }
+            };
+            chrome.tabs.onUpdated.addListener(listener);
+            setTimeout(() => {
+              chrome.tabs.onUpdated.removeListener(listener);
+              resolve();
+            }, 6000);
+          });
+          openTabs = [temporaryTab];
+        } catch (tabErr) {
+          logger.warn('Could not launch background LeetCode tab for batch sync', tabErr);
+        }
+      }
+
+      const results = [];
+      try {
+        for (const item of items) {
+          try {
+            // Fetch submission details with code using tab session
+            const details = await getAuthenticatedSubmissionDetails(item.submissionId, openTabs);
+            if (!details || !details.code) {
+              results.push({
+                submissionId: item.submissionId,
+                success: false,
+                error: 'Could not retrieve submission code (ensure you are logged into LeetCode).'
+              });
+              continue;
+            }
+
+            let title = details.question ? details.question.title : item.title;
+            let titleSlug = details.question ? details.question.titleSlug : item.titleSlug;
+            let questionFrontendId = details.question ? details.question.questionFrontendId : null;
+            let difficulty = details.question ? details.question.difficulty : 'Medium';
+
+            if ((!questionFrontendId || questionFrontendId === '0') && titleSlug) {
+              try {
+                const qMeta = await leetcodeAdapter.getQuestionDetails(titleSlug);
+                if (qMeta) {
+                  questionFrontendId = qMeta.questionFrontendId;
+                  title = qMeta.title || title;
+                  difficulty = qMeta.difficulty || difficulty;
+                }
+              } catch {}
+            }
+
+            const submissionObj = {
+              submissionId: String(item.submissionId),
+              title,
+              titleSlug,
+              questionFrontendId: String(questionFrontendId || '0'),
+              difficulty,
+              code: details.code,
+              lang: details.lang ? details.lang.name : 'java',
+              status: 'Accepted',
+              statusCode: 10,
+              timestamp: details.timestamp || item.timestamp,
+              runtime: details.runtimeDisplay,
+              memory: details.memoryDisplay
+            };
+
+            const syncRes = await syncManager.syncSubmission(submissionObj, { force: true });
+            results.push({
+              submissionId: item.submissionId,
+              success: true,
+              commitSha: syncRes.commitSha,
+              path: syncRes.path
+            });
+
+            // Delay 1.5 seconds between historical commits to respect GitHub rate limits
+            await new Promise((r) => setTimeout(r, 1500));
+          } catch (subErr) {
             results.push({
               submissionId: item.submissionId,
               success: false,
-              error: 'Could not retrieve submission code (ensure you are logged into LeetCode).'
+              error: subErr.message
             });
-            continue;
           }
-
-          let title = details.question ? details.question.title : item.title;
-          let titleSlug = details.question ? details.question.titleSlug : item.titleSlug;
-          let questionFrontendId = details.question ? details.question.questionFrontendId : null;
-          let difficulty = details.question ? details.question.difficulty : 'Medium';
-
-          if ((!questionFrontendId || questionFrontendId === '0') && titleSlug) {
-            try {
-              const qMeta = await leetcodeAdapter.getQuestionDetails(titleSlug);
-              if (qMeta) {
-                questionFrontendId = qMeta.questionFrontendId;
-                title = qMeta.title || title;
-                difficulty = qMeta.difficulty || difficulty;
-              }
-            } catch {}
-          }
-
-          const submissionObj = {
-            submissionId: String(item.submissionId),
-            title,
-            titleSlug,
-            questionFrontendId: String(questionFrontendId || '0'),
-            difficulty,
-            code: details.code,
-            lang: details.lang ? details.lang.name : 'java',
-            status: 'Accepted',
-            statusCode: 10,
-            timestamp: details.timestamp || item.timestamp,
-            runtime: details.runtimeDisplay,
-            memory: details.memoryDisplay
-          };
-
-          const syncRes = await syncManager.syncSubmission(submissionObj, { force: true });
-          results.push({
-            submissionId: item.submissionId,
-            success: true,
-            commitSha: syncRes.commitSha,
-            path: syncRes.path
-          });
-
-          // Delay 1.5 seconds between historical commits to respect GitHub rate limits
-          await new Promise((r) => setTimeout(r, 1500));
-        } catch (subErr) {
-          results.push({
-            submissionId: item.submissionId,
-            success: false,
-            error: subErr.message
-          });
+        }
+      } finally {
+        if (temporaryTab) {
+          try {
+            await chrome.tabs.remove(temporaryTab.id);
+          } catch {}
         }
       }
 
@@ -230,3 +267,91 @@ async function handleMessage(message, sender) {
       throw new Error(`Unknown action: ${action}`);
   }
 }
+
+/**
+ * Retrieves submission details (including full submitted code)
+ * Queries open tabs running in the leetcode.com origin or falls back to background adapter.
+ */
+async function getAuthenticatedSubmissionDetails(submissionId, openTabs = []) {
+  const numericId = parseInt(submissionId, 10);
+
+  // 1. Query open LeetCode tabs via content script message
+  for (const tab of openTabs) {
+    if (!tab || !tab.id) continue;
+    try {
+      const tabRes = await new Promise((resolve) => {
+        chrome.tabs.sendMessage(tab.id, { action: 'FETCH_SUBMISSION_DETAILS', submissionId: numericId }, (r) => {
+          if (chrome.runtime.lastError || !r) resolve(null);
+          else resolve(r.details || null);
+        });
+      });
+      if (tabRes && tabRes.code) return tabRes;
+    } catch {}
+  }
+
+  // 2. Query open LeetCode tabs via chrome.scripting.executeScript (direct same-origin fetch)
+  for (const tab of openTabs) {
+    if (!tab || !tab.id) continue;
+    try {
+      const injection = await chrome.scripting.executeScript({
+        target: { tabId: tab.id },
+        func: async (subId) => {
+          const query = `
+            query submissionDetails($submissionId: Int!) {
+              submissionDetails(submissionId: $submissionId) {
+                code
+                timestamp
+                statusDisplay
+                lang {
+                  name
+                  verboseName
+                }
+                runtimeDisplay
+                memoryDisplay
+                question {
+                  questionId
+                  questionFrontendId
+                  title
+                  titleSlug
+                  difficulty
+                }
+              }
+            }
+          `;
+          try {
+            const res = await fetch('https://leetcode.com/graphql', {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                Accept: 'application/json'
+              },
+              credentials: 'include',
+              body: JSON.stringify({
+                query,
+                variables: { submissionId: parseInt(subId, 10) }
+              })
+            });
+            if (!res.ok) return null;
+            const data = await res.json();
+            return data?.data?.submissionDetails || null;
+          } catch {
+            return null;
+          }
+        },
+        args: [numericId]
+      });
+
+      const details = injection?.[0]?.result;
+      if (details && details.code) return details;
+    } catch {}
+  }
+
+  // 3. Fallback to background adapter
+  try {
+    const details = await leetcodeAdapter.getSubmissionDetails(numericId);
+    if (details && details.code) return details;
+  } catch {}
+
+  return null;
+}
+

@@ -29,7 +29,9 @@
   },
   "permissions": [
     "storage",
-    "tabs"
+    "tabs",
+    "scripting",
+    "cookies"
   ],
   "host_permissions": [
     "https://leetcode.com/*",
@@ -49,7 +51,7 @@
     },
     {
       "matches": [
-        "https://leetcode.com/problems/*"
+        "https://leetcode.com/*"
       ],
       "js": [
         "src/content/leetcode-content.js"

@@ -418,8 +418,15 @@ document.addEventListener('DOMContentLoaded', async () => {
           return;
         }
 
+        if (res.syncedCount === 0) {
+          const firstErr = res.results?.find((r) => !r.success)?.error;
+          showNotice('error', firstErr || '0 solutions committed. Please ensure you are logged into LeetCode at leetcode.com in a browser tab.');
+          progressText.textContent = '0 solutions committed.';
+          return;
+        }
+
         progressText.textContent = `Successfully synced ${res.syncedCount} / ${itemsToSync.length} solutions!`;
-        showNotice('success', `Batch complete! Successfully committed ${res.syncedCount} solutions to GitHub.`);
+        showNotice('success', `Batch complete! Successfully committed ${res.syncedCount} solution(s) to GitHub! 🎉`);
 
         // Re-fetch to update status badges
         setTimeout(() => {
