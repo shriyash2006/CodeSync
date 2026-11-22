@@ -78,7 +78,20 @@ export class GitHubAdapter {
         throw err;
       }
       if (response.status === 403) {
-        const err = new Error(`GitHub permission denied (403): ${msg}. Write permission required.`);
+        let detailedMsg = msg;
+        if (msg.toLowerCase().includes('resource not accessible') || msg.toLowerCase().includes('token')) {
+          detailedMsg = `${msg}
+          
+⚠️ Your GitHub token doesn't have the required 'repo' permissions.
+
+Fix:
+1. Go to https://github.com/settings/tokens
+2. Generate a new token with 'repo' scope checked
+3. Paste it in CodeSync Settings → GitHub Auth tab
+
+For fine-grained tokens: grant 'Contents: Read and write' permission.`;
+        }
+        const err = new Error(`GitHub permission denied (403): ${detailedMsg}`);
         err.status = 403;
         throw err;
       }

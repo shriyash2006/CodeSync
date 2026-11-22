@@ -1,12 +1,13 @@
 {
   "name": "codesync-leetcode-to-github",
-  "version": "1.0.0",
-  "description": "Automatically sync Accepted LeetCode submissions to GitHub with real commits and README tracking.",
+  "version": "2.0.0",
+  "description": "Fully automatic LeetCode to GitHub sync. Submit on LeetCode → Solution appears on GitHub. Zero manual steps.",
   "type": "module",
   "scripts": {
     "test": "node --test tests/unit/*.test.js tests/integration/*.test.js",
     "test:unit": "node --test tests/unit/*.test.js",
     "test:integration": "node --test tests/integration/*.test.js",
+    "test:auto-sync": "node --test tests/integration/automatic-sync.test.js",
     "generate-icons": "node assets/icons/generate-icons.js"
   },
   "keywords": [
@@ -14,8 +15,15 @@
     "leetcode",
     "github",
     "sync",
-    "developer-tools"
+    "automatic",
+    "developer-tools",
+    "coding-portfolio",
+    "manifest-v3"
   ],
   "author": "SHRIYASH_SAHU",
-  "license": "MIT"
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/shriyash2006/CodeSync"
+  }
 }

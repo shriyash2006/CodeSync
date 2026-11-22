@@ -134,7 +134,7 @@ import { SubmissionDetector } from './submission-detector.js';
     }
   }
 
-  // Core Processing Routine
+  // Core Processing Routine - Fully Automatic
   async function processSubmission(detail, isManual = false) {
     if (!detail) return;
 
@@ -146,9 +146,10 @@ import { SubmissionDetector } from './submission-detector.js';
     processedSubmissions.add(subKey);
     lastProcessedTime = now;
 
+    // Show instant user feedback
     showToast({
-      title: isManual ? 'CodeSync: Manual Sync' : 'CodeSync: Accepted Solution Detected',
-      message: `Syncing ${detail.lang || 'Java'} solution for "${detail.title || detail.slug || 'Problem'}" to GitHub...`,
+      title: isManual ? 'CodeSync: Manual Sync' : 'CodeSync: Accepted Solution Detected ✅',
+      message: `Automatically syncing ${detail.lang || 'Java'} solution for "${detail.title || detail.slug || 'Problem'}" to GitHub...`,
       type: 'info',
       duration: 4000
     });
@@ -156,6 +157,7 @@ import { SubmissionDetector } from './submission-detector.js';
     try {
       const enriched = await detector.enrichSubmission(detail);
 
+      // Send to background service worker - it will handle everything automatically
       chrome.runtime.sendMessage(
         {
           action: MESSAGE_ACTIONS.SUBMISSION_DETECTED,
@@ -164,7 +166,7 @@ import { SubmissionDetector } from './submission-detector.js';
         (response) => {
           if (chrome.runtime.lastError) {
             showToast({
-              title: 'CodeSync Sync Failed',
+              title: 'CodeSync: Background Sync Failed',
               message: chrome.runtime.lastError.message,
               type: 'error',
               duration: 8000
@@ -173,30 +175,19 @@ import { SubmissionDetector } from './submission-detector.js';
           }
 
           if (response && response.success) {
-            const shaShort = response.commitSha ? response.commitSha.substring(0, 7) : '';
-            showToast({
-              title: 'CodeSync: Successfully Committed! 🎉',
-              message: `Uploaded ${response.path} to GitHub (${shaShort}).`,
-              type: 'success',
-              duration: 8000,
-              link: response.commitSha
-                ? {
-                    url: `https://github.com/shriyash2006/Leetcode-Solutions/commit/${response.commitSha}`,
-                    label: `View Commit (${shaShort}) ↗`
-                  }
-                : null
-            });
+            // Success - notification will come from service worker
+            logger.info('Submission queued for automatic sync');
           } else if (response && response.skipped) {
             showToast({
-              title: 'CodeSync: Upload Skipped',
-              message: response.reason || 'Submission already synchronized.',
+              title: 'CodeSync: Sync Skipped',
+              message: response.reason || 'Auto-sync may be disabled. Enable in settings.',
               type: 'info',
               duration: 5000
             });
           } else {
             showToast({
-              title: 'CodeSync: Upload Error',
-              message: response?.error || 'Unknown upload error occurred.',
+              title: 'CodeSync: Queue Error',
+              message: response?.error || 'Failed to queue submission. Check extension settings.',
               type: 'error',
               duration: 8000
             });
@@ -205,7 +196,7 @@ import { SubmissionDetector } from './submission-detector.js';
       );
     } catch (err) {
       showToast({
-        title: 'CodeSync Error',
+        title: 'CodeSync: Processing Error',
         message: err.message,
         type: 'error',
         duration: 8000

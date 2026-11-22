@@ -39,7 +39,7 @@ export class SyncManager {
     const config = await storage.getConfig();
     if (!options.force && config.autoSync === false) {
       logger.info('Auto-sync is disabled in settings. Skipping upload.');
-      return { skipped: true, reason: 'Auto-sync is disabled.' };
+      return { success: false, skipped: true, reason: 'Auto-sync is disabled.' };
     }
 
     // 3. Check for previous submission ID
@@ -96,6 +96,12 @@ export class SyncManager {
     } else {
       logger.info(`Skipped commit for ${plan.path}: ${plan.reason}`);
       commitSha = existingFile?.sha || 'identical';
+      return {
+        success: false,
+        skipped: true,
+        path: plan.path,
+        reason: plan.reason || 'Identical solution already exists'
+      };
     }
 
     // 8. Record in history

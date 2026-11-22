@@ -1,13 +1,16 @@
 /**
  * CodeSync Background Service Worker (Manifest V3)
  * Handles lifecycle events, message dispatching, GitHub sync, and auth polling.
+ * Implements persistent queue for service worker restart resilience.
  */
-import { MESSAGE_ACTIONS, DEFAULT_CONFIG } from '../utils/constants.js';
+import { MESSAGE_ACTIONS, DEFAULT_CONFIG, SYNC_STATES } from '../utils/constants.js';
 import { storage } from '../storage/storage.js';
 import { GitHubAdapter } from '../adapters/github-adapter.js';
 import { LeetCodeAdapter } from '../adapters/leetcode-adapter.js';
 import { GitHubAuth } from '../auth/github-auth.js';
 import { SyncManager } from '../sync/sync-manager.js';
+import { QueueManager } from '../sync/queue-manager.js';
+import { NotificationManager } from '../utils/notifications.js';
 import { logger } from '../utils/logger.js';
 import { validateGitHubRepo } from '../utils/validators.js';
 
@@ -15,6 +18,8 @@ const githubAdapter = new GitHubAdapter();
 const leetcodeAdapter = new LeetCodeAdapter();
 const githubAuth = new GitHubAuth(githubAdapter);
 const syncManager = new SyncManager({ githubAdapter });
+const queueManager = new QueueManager();
+const notificationManager = new NotificationManager();
 
 // Lifecycle initialization
 chrome.runtime.onInstalled.addListener(async (details) => {
@@ -23,7 +28,167 @@ chrome.runtime.onInstalled.addListener(async (details) => {
   if (!currentConfig || Object.keys(currentConfig).length === 0) {
     await storage.saveConfig(DEFAULT_CONFIG);
   }
+  
+  // Process any pending jobs from queue
+  processQueue();
 });
+
+// Process queue on service worker startup
+chrome.runtime.onStartup.addListener(async () => {
+  logger.info('Service worker started, processing pending queue');
+  processQueue();
+});
+
+// Set up alarm for periodic queue processing (every 2 minutes)
+chrome.alarms.create('processQueue', { periodInMinutes: 2 });
+chrome.alarms.onAlarm.addListener((alarm) => {
+  if (alarm.name === 'processQueue') {
+    logger.info('Alarm triggered: processing queue');
+    processQueue();
+  }
+});
+
+/**
+ * Process pending jobs in sync queue
+ * Handles retries and ensures no submission is lost
+ */
+async function processQueue() {
+  try {
+    const stats = await queueManager.getStats();
+    if (stats.total === 0) {
+      return; // Nothing to process
+    }
+
+    logger.info(`Processing queue: ${stats.pending} pending, ${stats.retrying} retrying, ${stats.uploading} uploading`);
+
+    // Clean up old jobs first
+    await queueManager.cleanup();
+
+    // Get jobs ready for processing/retry
+    const queue = await queueManager.getQueue();
+    const retryableJobs = await queueManager.getRetryableJobs();
+    
+    const pendingJobs = queue.filter(j => 
+      j.state === SYNC_STATES.PENDING || 
+      j.state === SYNC_STATES.ACCEPTED ||
+      j.state === SYNC_STATES.READY_TO_UPLOAD
+    );
+
+    const jobsToProcess = [...pendingJobs, ...retryableJobs];
+
+    for (const job of jobsToProcess) {
+      // Process one at a time to avoid race conditions
+      await processJob(job);
+      
+      // Small delay between jobs to respect rate limits
+      await new Promise(resolve => setTimeout(resolve, 500));
+    }
+
+  } catch (err) {
+    logger.error('Queue processing failed', err);
+  }
+}
+
+/**
+ * Process individual sync job
+ */
+async function processJob(job) {
+  try {
+    const started = await queueManager.startProcessing(job.id);
+    if (!started) {
+      logger.warn(`Job ${job.id} already being processed, skipping`);
+      return;
+    }
+
+    logger.info(`Processing job ${job.id} for submission ${job.submission.submissionId}`);
+
+    // Perform actual sync
+    const result = await syncManager.syncSubmission(job.submission, { force: job.attempts > 0 });
+
+    if (result.success) {
+      // Success!
+      await queueManager.completeJob(job.id, result);
+      
+      await notificationManager.showSuccess({
+        title: job.submission.title || 'LeetCode Problem',
+        filePath: result.path,
+        commitSha: result.commitSha,
+        repository: job.submission.repository || 'shriyash2006/Leetcode-Solutions'
+      });
+      
+      logger.info(`Job ${job.id} completed successfully: ${result.path}`);
+      
+    } else if (result.skipped) {
+      // Skipped (duplicate or auto-sync disabled)
+      await queueManager.completeJob(job.id, result);
+      
+      if (result.reason && result.reason.includes('duplicate')) {
+        await notificationManager.showDuplicateSkipped({
+          title: job.submission.title || 'LeetCode Problem'
+        });
+      }
+      
+      logger.info(`Job ${job.id} skipped: ${result.reason}`);
+      
+    } else {
+      // Failed
+      throw new Error(result.error || 'Unknown sync error');
+    }
+
+  } catch (err) {
+    logger.error(`Job ${job.id} failed:`, err);
+
+    // Determine if error is retryable
+    const isRetryable = isRetryableError(err);
+
+    await queueManager.failJob(job.id, err, isRetryable);
+
+    if (isRetryable) {
+      await notificationManager.showError({
+        title: job.submission.title || 'LeetCode Problem',
+        error: err.message || String(err),
+        willRetry: true
+      });
+    } else {
+      await notificationManager.showError({
+        title: job.submission.title || 'LeetCode Problem',
+        error: err.message || String(err),
+        willRetry: false
+      });
+      
+      // Check if it's an auth error
+      if (err.status === 401 || err.status === 403) {
+        await notificationManager.showAuthRequired();
+      }
+    }
+  }
+}
+
+/**
+ * Determine if error is retryable
+ */
+function isRetryableError(error) {
+  // Network errors are retryable
+  if (error.isNetworkError) return true;
+  
+  // Rate limit errors are retryable
+  if (error.isRateLimit) return true;
+  
+  // 5xx server errors are retryable
+  if (error.status >= 500) return true;
+  
+  // Timeout errors are retryable
+  if (error.message && error.message.toLowerCase().includes('timeout')) return true;
+  
+  // Auth errors are NOT retryable (need user intervention)
+  if (error.status === 401 || error.status === 403) return false;
+  
+  // 404 errors are NOT retryable (repo doesn't exist)
+  if (error.status === 404) return false;
+  
+  // Default: don't retry unknown errors
+  return false;
+}
 
 // Central Message Dispatcher
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
@@ -41,7 +206,35 @@ async function handleMessage(message, sender) {
 
   switch (action) {
     case MESSAGE_ACTIONS.SUBMISSION_DETECTED: {
-      return syncManager.syncSubmission(message.submission);
+      // Add to persistent queue for reliable processing
+      const submission = message.submission;
+      
+      if (!submission || !submission.submissionId) {
+        return { success: false, error: 'Invalid submission data' };
+      }
+
+      // Check if auto-sync is enabled
+      const config = await storage.getConfig();
+      if (config.autoSync === false) {
+        logger.info('Auto-sync disabled, not adding to queue');
+        await notificationManager.showAutoSyncDisabled({
+          title: submission.title || 'LeetCode Problem'
+        });
+        return { skipped: true, reason: 'Auto-sync is disabled' };
+      }
+
+      // Add to queue
+      const jobId = await queueManager.enqueue(submission);
+      
+      // Show uploading notification
+      await notificationManager.showUploading({
+        title: submission.title || 'LeetCode Problem'
+      });
+
+      // Trigger immediate processing
+      setTimeout(() => processQueue(), 100);
+
+      return { success: true, jobId, queued: true };
     }
 
     case MESSAGE_ACTIONS.GET_STATUS: {
@@ -261,6 +454,42 @@ async function handleMessage(message, sender) {
         syncedCount: results.filter((r) => r.success).length,
         results
       };
+    }
+
+    case MESSAGE_ACTIONS.GET_SYNC_QUEUE: {
+      const stats = await queueManager.getStats();
+      const queue = await queueManager.getQueue();
+      const failed = await queueManager.getFailedSyncs();
+      
+      return {
+        success: true,
+        stats,
+        queue: queue.slice(0, 20), // Return first 20 for display
+        failed: failed.slice(0, 10)
+      };
+    }
+
+    case MESSAGE_ACTIONS.RETRY_FAILED_SYNCS: {
+      const failed = await queueManager.getFailedSyncs();
+      
+      // Re-add failed syncs to queue
+      for (const failedJob of failed) {
+        await queueManager.enqueue(failedJob.submission);
+      }
+      
+      // Clear failed list
+      await storage.set(STORAGE_KEYS.FAILED_SYNCS, []);
+      
+      // Trigger processing
+      setTimeout(() => processQueue(), 100);
+      
+      return { success: true, requeued: failed.length };
+    }
+
+    case MESSAGE_ACTIONS.CLEAR_SYNC_QUEUE: {
+      await queueManager.clearQueue();
+      await storage.set(STORAGE_KEYS.FAILED_SYNCS, []);
+      return { success: true };
     }
 
     default:
