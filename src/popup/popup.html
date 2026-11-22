@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CodeSync – LeetCode to GitHub</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body class="theme-dark">
+  <div class="app-container">
+    <!-- Header -->
+    <header class="app-header">
+      <div class="brand">
+        <div class="logo-wrapper">
+          <img src="../../assets/icons/icon32.png" alt="CodeSync Logo" class="brand-logo">
+        </div>
+        <div>
+          <h1 class="brand-title">CodeSync</h1>
+          <p class="brand-subtitle">LeetCode &rarr; GitHub</p>
+        </div>
+      </div>
+      <div class="header-actions">
+        <button id="themeToggle" class="icon-btn" title="Toggle Theme" aria-label="Toggle Theme">
+          <span class="theme-icon">☀️</span>
+        </button>
+        <button id="openSettings" class="icon-btn" title="Settings" aria-label="Settings">
+          ⚙️
+        </button>
+      </div>
+    </header>
+
+    <!-- Global Connection Banner -->
+    <div id="connectionStatusBanner" class="status-banner banner-warning">
+      <div class="status-indicator"></div>
+      <span id="bannerText">Connecting to GitHub...</span>
+    </div>
+
+    <!-- Main Content -->
+    <main class="dashboard">
+      <!-- Sync Stats Grid -->
+      <section class="stats-section">
+        <div class="stat-card">
+          <span class="stat-value" id="statTotal">0</span>
+          <span class="stat-label">Total Synced</span>
+        </div>
+        <div class="stat-card stat-easy">
+          <span class="stat-value" id="statEasy">0</span>
+          <span class="stat-label">Easy</span>
+        </div>
+        <div class="stat-card stat-medium">
+          <span class="stat-value" id="statMedium">0</span>
+          <span class="stat-label">Medium</span>
+        </div>
+        <div class="stat-card stat-hard">
+          <span class="stat-value" id="statHard">0</span>
+          <span class="stat-label">Hard</span>
+        </div>
+      </section>
+
+      <!-- Connected Accounts Card -->
+      <section class="card config-card">
+        <div class="card-row">
+          <div class="repo-info">
+            <div class="info-label">GitHub Repository</div>
+            <div class="info-value" id="repoDisplay">shriyash2006/Leetcode-Solutions</div>
+          </div>
+          <span class="badge branch-badge" id="branchDisplay">main</span>
+        </div>
+
+        <div class="card-row accounts-row">
+          <div class="account-item">
+            <span class="account-label">GitHub:</span>
+            <span class="account-name" id="githubUserDisplay">shriyash2006</span>
+          </div>
+          <div class="account-item">
+            <span class="account-label">LeetCode:</span>
+            <span class="account-name" id="leetcodeUserDisplay">SHRIYASH_SAHU</span>
+          </div>
+        </div>
+
+        <div class="card-row toggle-row">
+          <span class="toggle-label">Auto-Sync Accepted Submissions</span>
+          <label class="switch">
+            <input type="checkbox" id="autoSyncToggle" checked>
+            <span class="slider"></span>
+          </label>
+        </div>
+      </section>
+
+      <!-- Quick Action Buttons -->
+      <section class="actions-section">
+        <button id="btnHistoricalSync" class="btn btn-secondary">
+          <span>⚡ Sync Previous Solutions</span>
+        </button>
+        <button id="btnOpenRepo" class="btn btn-outline">
+          <span>📂 Open Repository</span>
+        </button>
+      </section>
+
+      <!-- Recent Sync Activity -->
+      <section class="activity-section">
+        <div class="section-header">
+          <h2 class="section-title">Recent Synchronizations</h2>
+          <span id="lastSyncTime" class="last-sync-time"></span>
+        </div>
+        <div id="activityList" class="activity-list">
+          <div class="empty-state">No submissions synchronized yet. Solve a problem on LeetCode to test!</div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Footer Links -->
+    <footer class="app-footer">
+      <a href="https://leetcode.com/u/SHRIYASH_SAHU/" id="linkLeetcodeProfile" target="_blank" rel="noopener">LeetCode Profile</a>
+      <span class="dot-separator">•</span>
+      <a href="https://github.com/shriyash2006/Leetcode-Solutions" id="linkGithubRepo" target="_blank" rel="noopener">GitHub Repo</a>
+      <span class="dot-separator">•</span>
+      <a href="#" id="linkOptions">Settings</a>
+    </footer>
+  </div>
+
+  <script type="module" src="popup.js"></script>
+</body>
+</html>

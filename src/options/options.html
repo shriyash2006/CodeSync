@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CodeSync Settings & Configuration</title>
+  <link rel="stylesheet" href="options.css">
+</head>
+<body class="theme-dark">
+  <div class="layout-container">
+    <!-- Sidebar Navigation -->
+    <aside class="sidebar">
+      <div class="sidebar-brand">
+        <img src="../../assets/icons/icon32.png" alt="Logo" class="sidebar-logo">
+        <div>
+          <h2 class="sidebar-title">CodeSync</h2>
+          <span class="sidebar-tag">Settings</span>
+        </div>
+      </div>
+
+      <nav class="sidebar-nav">
+        <button class="nav-item active" data-tab="tab-github">
+          <span class="nav-icon">🔐</span> GitHub Auth
+        </button>
+        <button class="nav-item" data-tab="tab-repo">
+          <span class="nav-icon">📁</span> Repository
+        </button>
+        <button class="nav-item" data-tab="tab-leetcode">
+          <span class="nav-icon">🧩</span> LeetCode
+        </button>
+        <button class="nav-item" data-tab="tab-historical">
+          <span class="nav-icon">⚡</span> Historical Sync
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <span class="version-label">CodeSync v1.0.0</span>
+      </div>
+    </aside>
+
+    <!-- Main Content Area -->
+    <main class="content-panel">
+      <!-- Status Notice -->
+      <div id="statusNotice" class="notice notice-hidden"></div>
+
+      <!-- Tab 1: GitHub Connection -->
+      <section id="tab-github" class="tab-content active">
+        <div class="section-title-wrap">
+          <h1 class="page-title">GitHub Authentication</h1>
+          <p class="page-desc">Connect your GitHub account using GitHub App Device Flow or a Fine-Grained Personal Access Token.</p>
+        </div>
+
+        <!-- Connection Card -->
+        <div class="settings-card">
+          <div id="githubConnectedBox" class="connected-user-box" style="display: none;">
+            <div class="user-meta">
+              <img id="userAvatar" src="" alt="Avatar" class="user-avatar">
+              <div>
+                <div class="user-name" id="userName">shriyash2006</div>
+                <div class="user-login" id="userLogin">@shriyash2006</div>
+              </div>
+            </div>
+            <button id="btnDisconnect" class="btn btn-danger">Disconnect GitHub</button>
+          </div>
+
+          <div id="githubConnectMethods">
+            <!-- Method 1: Device Flow -->
+            <div class="auth-method-card">
+              <div class="method-header">
+                <h3>Option 1: GitHub App Device Flow (Recommended)</h3>
+                <span class="badge badge-primary">OAuth RFC 8628</span>
+              </div>
+              <p class="method-desc">Authorize directly via GitHub without generating or handling raw personal tokens.</p>
+
+              <div class="form-group">
+                <label for="deviceClientId">GitHub App Client ID</label>
+                <input type="text" id="deviceClientId" class="form-input" placeholder="Enter your GitHub App Client ID (e.g. Iv1.xxx or Iv23xxx)">
+                <small class="form-hint">See <a href="../../docs/GITHUB_APP_SETUP.md" target="_blank">GitHub App Setup Guide</a> to register your free GitHub App.</small>
+              </div>
+
+              <button id="btnStartDeviceFlow" class="btn btn-primary">Start Device Authorization</button>
+
+              <!-- Device Flow Progress Modal / Card -->
+              <div id="deviceFlowModal" class="device-modal" style="display: none;">
+                <div class="device-code-display">
+                  <span class="code-label">One-Time User Verification Code</span>
+                  <div class="user-code" id="deviceUserCode">---- ----</div>
+                  <button id="btnCopyCode" class="btn btn-sm btn-outline">Copy Code</button>
+                </div>
+                <p class="device-instruction">
+                  1. Copy the code above.<br>
+                  2. Click <strong>Verify on GitHub</strong> and paste the code.<br>
+                  3. Approve access for repository <strong>shriyash2006/Leetcode-Solutions</strong>.
+                </p>
+                <div class="device-actions">
+                  <a id="btnOpenVerificationUri" href="https://github.com/login/device" target="_blank" class="btn btn-primary">Verify on GitHub ↗</a>
+                  <button id="btnCancelDeviceFlow" class="btn btn-outline">Cancel</button>
+                </div>
+                <div class="polling-indicator">
+                  <div class="spinner"></div>
+                  <span id="pollingStatusText">Waiting for authorization on GitHub...</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="auth-separator"><span>OR</span></div>
+
+            <!-- Method 2: Personal Access Token -->
+            <div class="auth-method-card">
+              <div class="method-header">
+                <h3>Option 2: Fine-Grained Personal Access Token</h3>
+                <span class="badge badge-secondary">Direct Scoped Token</span>
+              </div>
+              <p class="method-desc">Create a token scoped strictly to <code>shriyash2006/Leetcode-Solutions</code> with <strong>Contents: Read and Write</strong>.</p>
+
+              <div class="form-group">
+                <label for="patInput">Personal Access Token (classic <code>ghp_...</code> or fine-grained <code>github_pat_...</code>)</label>
+                <input type="password" id="patInput" class="form-input" placeholder="Paste token here (never leaves your local browser)">
+              </div>
+
+              <button id="btnSavePat" class="btn btn-secondary">Save & Verify Token</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Tab 2: Repository Settings -->
+      <section id="tab-repo" class="tab-content">
+        <div class="section-title-wrap">
+          <h1 class="page-title">Repository Configuration</h1>
+          <p class="page-desc">Configure target repository and branch for LeetCode solution commits.</p>
+        </div>
+
+        <div class="settings-card">
+          <div class="form-group">
+            <label for="repoInput">Target GitHub Repository</label>
+            <input type="text" id="repoInput" class="form-input" value="shriyash2006/Leetcode-Solutions" placeholder="owner/repo">
+            <small class="form-hint">Must be in <code>owner/repo</code> format.</small>
+          </div>
+
+          <div class="form-group">
+            <label for="branchInput">Branch</label>
+            <input type="text" id="branchInput" class="form-input" value="main" placeholder="main">
+          </div>
+
+          <div class="form-group">
+            <label class="checkbox-label">
+              <input type="checkbox" id="readmeToggle" checked>
+              <span><strong>Automate README.md Index:</strong> Generate and update categorized problem index and statistics table.</span>
+            </label>
+          </div>
+
+          <div class="button-group">
+            <button id="btnSaveRepoConfig" class="btn btn-primary">Save Repository Settings</button>
+            <button id="btnTestRepoAccess" class="btn btn-outline">Validate Repository Access</button>
+          </div>
+
+          <div class="preview-box">
+            <h4>📁 Directory Structure Preview</h4>
+            <pre><code>Leetcode-Solutions/
+  README.md
+  Easy/
+    0001-Two-Sum/
+      Solution.java
+  Medium/
+    0003-Longest-Substring-Without-Repeating-Characters/
+      Solution.java
+  Hard/
+    0004-Median-of-Two-Sorted-Arrays/
+      Solution.java</code></pre>
+          </div>
+        </div>
+      </section>
+
+      <!-- Tab 3: LeetCode & Preferences -->
+      <section id="tab-leetcode" class="tab-content">
+        <div class="section-title-wrap">
+          <h1 class="page-title">LeetCode & Preferences</h1>
+          <p class="page-desc">Adjust submission detection preferences and preferred programming language.</p>
+        </div>
+
+        <div class="settings-card">
+          <div class="form-group">
+            <label for="leetcodeUsernameInput">LeetCode Username</label>
+            <input type="text" id="leetcodeUsernameInput" class="form-input" value="SHRIYASH_SAHU">
+          </div>
+
+          <div class="form-group">
+            <label for="preferredLangSelect">Primary Programming Language</label>
+            <select id="preferredLangSelect" class="form-select">
+              <option value="java" selected>Java (.java)</option>
+              <option value="python3">Python 3 (.py)</option>
+              <option value="cpp">C++ (.cpp)</option>
+              <option value="javascript">JavaScript (.js)</option>
+              <option value="typescript">TypeScript (.ts)</option>
+              <option value="golang">Go (.go)</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label class="checkbox-label">
+              <input type="checkbox" id="autoSyncPrefToggle" checked>
+              <span><strong>Enable Automatic Synchronization:</strong> Automatically upload and commit whenever an Accepted result is returned.</span>
+            </label>
+          </div>
+
+          <button id="btnSavePreferences" class="btn btn-primary">Save Preferences</button>
+        </div>
+      </section>
+
+      <!-- Tab 4: Historical Sync -->
+      <section id="tab-historical" class="tab-content">
+        <div class="section-title-wrap">
+          <h1 class="page-title">Historical Submissions Sync</h1>
+          <p class="page-desc">Fetch and synchronize previous Accepted solutions from your LeetCode profile.</p>
+        </div>
+
+        <div class="settings-card">
+          <div class="historical-actions">
+            <button id="btnFetchHistorical" class="btn btn-primary">Fetch Recent Accepted Solutions</button>
+            <button id="btnSyncSelected" class="btn btn-secondary" disabled>Sync Selected to GitHub</button>
+          </div>
+
+          <div id="historicalProgress" class="progress-bar-container" style="display: none;">
+            <div class="progress-bar-track">
+              <div id="progressFill" class="progress-bar-fill" style="width: 0%;"></div>
+            </div>
+            <span id="progressText" class="progress-text">Syncing 0 / 0...</span>
+          </div>
+
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th width="40"><input type="checkbox" id="checkAllHistorical"></th>
+                  <th>Problem Title</th>
+                  <th>Date</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody id="historicalTableBody">
+                <tr>
+                  <td colspan="4" class="empty-cell">Click "Fetch Recent Accepted Solutions" to load your submissions.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script type="module" src="options.js"></script>
+</body>
+</html>
