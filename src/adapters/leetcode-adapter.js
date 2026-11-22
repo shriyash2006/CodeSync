@@ -1,19 +1,28 @@
 /**
  * CodeSync LeetCode GraphQL Adapter
- * Interacts with public and authenticated LeetCode endpoints.
+ * Interacts with public and authenticated LeetCode endpoints using safeFetch.
  */
 import { logger } from '../utils/logger.js';
+import { safeFetch } from '../utils/http.js';
 
 export class LeetCodeAdapter {
-  constructor(fetchFn = (typeof fetch !== 'undefined' ? fetch : null), baseUrl = 'https://leetcode.com') {
-    this.fetch = fetchFn;
+  constructor(fetchFn = null, baseUrl = 'https://leetcode.com') {
+    this._customFetch = fetchFn;
     this.baseUrl = baseUrl;
     this.graphqlEndpoint = `${baseUrl}/graphql`;
   }
 
+  _getFetch() {
+    if (this._customFetch) {
+      return (...args) => this._customFetch(...args);
+    }
+    return safeFetch;
+  }
+
   async _graphql(query, variables = {}, options = {}) {
+    const fetchCall = this._getFetch();
     try {
-      const response = await this.fetch(this.graphqlEndpoint, {
+      const response = await fetchCall(this.graphqlEndpoint, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -34,7 +43,7 @@ export class LeetCodeAdapter {
       }
       return result.data;
     } catch (err) {
-      logger.error('LeetCode GraphQL request failed', err);
+      logger.error('LeetCode GraphQL request failed', err.message);
       throw err;
     }
   }
@@ -95,7 +104,7 @@ export class LeetCodeAdapter {
       const data = await this._graphql(query, { submissionId: numericId });
       return data && data.submissionDetails ? data.submissionDetails : null;
     } catch (err) {
-      logger.warn(`Could not fetch submissionDetails via GraphQL for id: ${submissionId}`, err);
+      logger.warn(`Could not fetch submissionDetails via GraphQL for id: ${submissionId}`, err.message);
       return null;
     }
   }

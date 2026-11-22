@@ -11,9 +11,9 @@ import { SyncManager } from '../sync/sync-manager.js';
 import { logger } from '../utils/logger.js';
 import { validateGitHubRepo } from '../utils/validators.js';
 
-const githubAdapter = new GitHubAdapter(fetch);
-const leetcodeAdapter = new LeetCodeAdapter(fetch);
-const githubAuth = new GitHubAuth(githubAdapter, fetch);
+const githubAdapter = new GitHubAdapter();
+const leetcodeAdapter = new LeetCodeAdapter();
+const githubAuth = new GitHubAuth(githubAdapter);
 const syncManager = new SyncManager({ githubAdapter });
 
 // Lifecycle initialization

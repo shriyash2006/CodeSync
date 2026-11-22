@@ -85,8 +85,15 @@ document.addEventListener('DOMContentLoaded', async () => {
         githubConnectedBox.style.display = 'flex';
         githubConnectMethods.style.display = 'none';
         userName.textContent = auth.user.name || auth.user.username;
-        userLogin.textContent = `@${auth.user.username}`;
+        userLogin.textContent = `@${auth.user.username} • Verified Repo: ${auth.repo?.fullName || config.repository}`;
         userAvatar.src = auth.user.avatarUrl || '../../assets/icons/icon48.png';
+      } else if (auth && auth.userValid && !auth.repoValid) {
+        githubConnectedBox.style.display = 'flex';
+        githubConnectMethods.style.display = 'none';
+        userName.textContent = auth.user?.name || auth.user?.username;
+        userLogin.textContent = `@${auth.user?.username} • (Repo Error)`;
+        userAvatar.src = auth.user?.avatarUrl || '../../assets/icons/icon48.png';
+        showNotice('error', `Repository validation failed: ${auth.error}`);
       } else {
         githubConnectedBox.style.display = 'none';
         githubConnectMethods.style.display = 'block';

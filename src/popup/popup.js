@@ -61,9 +61,11 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     // 1. Connection Status Banner
     if (auth && auth.connected) {
-      updateBanner('success', `Connected as ${auth.user?.username || config.githubUsername}`);
+      updateBanner('success', `Connected: @${auth.user?.username} (${auth.repo?.fullName || config.repository})`);
+    } else if (auth && auth.userValid && !auth.repoValid) {
+      updateBanner('warning', `Auth OK, but Repo error: ${auth.error}`);
     } else {
-      updateBanner('warning', 'GitHub disconnected. Click Settings to connect.');
+      updateBanner('warning', auth?.error || 'GitHub disconnected. Click Settings to connect.');
     }
 
     // 2. Configuration Info

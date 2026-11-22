@@ -1,13 +1,23 @@
 /**
  * CodeSync GitHub REST API Adapter
+ * Robust, secure adapter using safeFetch to prevent WorkerGlobalScope Illegal invocation errors.
  */
 import { GITHUB_ENDPOINTS } from '../utils/constants.js';
 import { utf8ToBase64, base64ToUtf8 } from '../utils/formatters.js';
 import { logger } from '../utils/logger.js';
+import { safeFetch } from '../utils/http.js';
 
 export class GitHubAdapter {
-  constructor(fetchFn = (typeof fetch !== 'undefined' ? fetch : null)) {
-    this.fetch = fetchFn;
+  constructor(fetchFn = null) {
+    // If a custom fetch is provided (e.g. for testing mocks), wrap it cleanly
+    this._customFetch = fetchFn;
+  }
+
+  _getFetch() {
+    if (this._customFetch) {
+      return (...args) => this._customFetch(...args);
+    }
+    return safeFetch;
   }
 
   async _request(endpoint, token, options = {}) {
@@ -15,29 +25,41 @@ export class GitHubAdapter {
       throw new Error('GitHub authentication token is required.');
     }
 
+    // Sanitize token: remove accidental prefixes/whitespace, never log raw token
+    const cleanToken = String(token).trim().replace(/^Bearer\s+/i, '').replace(/^token\s+/i, '');
     const url = endpoint.startsWith('http') ? endpoint : `${GITHUB_ENDPOINTS.API_BASE}${endpoint}`;
+
     const headers = {
       Accept: 'application/vnd.github+json',
-      Authorization: `Bearer ${token}`,
+      Authorization: `Bearer ${cleanToken}`,
       'X-GitHub-Api-Version': '2022-11-28',
       'User-Agent': 'CodeSync-LeetCode-to-GitHub-Extension',
       ...(options.headers || {})
     };
 
+    const fetchCall = this._getFetch();
     let response;
     try {
-      response = await this.fetch(url, { ...options, headers });
+      response = await fetchCall(url, { ...options, headers });
     } catch (err) {
-      logger.error('Network failure connecting to GitHub API', err);
-      throw new Error(`Network failure connecting to GitHub API: ${err.message}`);
+      logger.error('Network failure connecting to GitHub API', err.message);
+      const networkError = new Error(`Network failure connecting to GitHub API: ${err.message}`);
+      networkError.name = 'GitHubNetworkError';
+      networkError.isNetworkError = true;
+      throw networkError;
     }
 
     // Rate Limit Inspection
-    const rateLimitRemaining = response.headers.get('x-ratelimit-remaining');
-    const rateLimitReset = response.headers.get('x-ratelimit-reset');
-    if (rateLimitRemaining !== null && parseInt(rateLimitRemaining, 10) === 0) {
-      const resetDate = new Date(parseInt(rateLimitReset, 10) * 1000).toLocaleTimeString();
-      throw new Error(`GitHub API rate limit exceeded. Resets at ${resetDate}.`);
+    const rateLimitRemaining = response.headers?.get?.('x-ratelimit-remaining');
+    const rateLimitReset = response.headers?.get?.('x-ratelimit-reset');
+    if (rateLimitRemaining !== null && rateLimitRemaining !== undefined && parseInt(rateLimitRemaining, 10) === 0) {
+      const resetTime = rateLimitReset
+        ? new Date(parseInt(rateLimitReset, 10) * 1000).toLocaleTimeString()
+        : 'the next hour';
+      const rateLimitError = new Error(`GitHub API rate limit exceeded. Resets at ${resetTime}.`);
+      rateLimitError.status = 403;
+      rateLimitError.isRateLimit = true;
+      throw rateLimitError;
     }
 
     if (!response.ok) {
@@ -48,24 +70,32 @@ export class GitHubAdapter {
         errorBody = { message: response.statusText };
       }
 
+      const msg = errorBody.message || response.statusText || 'Unknown error';
+
       if (response.status === 401) {
-        throw new Error('GitHub token expired or invalid. Please reconnect your GitHub account.');
+        const err = new Error('GitHub authentication failed (401): Invalid or expired token. Please reconnect.');
+        err.status = 401;
+        throw err;
       }
       if (response.status === 403) {
-        throw new Error(`GitHub permission denied: ${errorBody.message || 'Write permission required.'}`);
+        const err = new Error(`GitHub permission denied (403): ${msg}. Write permission required.`);
+        err.status = 403;
+        throw err;
       }
       if (response.status === 404) {
-        const error = new Error(`Resource not found on GitHub: ${errorBody.message || url}`);
-        error.status = 404;
-        throw error;
+        const err = new Error(`GitHub resource not found (404): ${msg}. Repository or file inaccessible.`);
+        err.status = 404;
+        throw err;
       }
       if (response.status === 409) {
-        const error = new Error(`Conflict updating GitHub file: ${errorBody.message}`);
-        error.status = 409;
-        throw error;
+        const err = new Error(`GitHub conflict (409): ${msg}`);
+        err.status = 409;
+        throw err;
       }
 
-      throw new Error(`GitHub API error (${response.status}): ${errorBody.message || response.statusText}`);
+      const err = new Error(`GitHub API error (${response.status}): ${msg}`);
+      err.status = response.status;
+      throw err;
     }
 
     if (response.status === 204) {
