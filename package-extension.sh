@@ -48,6 +48,8 @@ zip -r "$CHROME_ZIP" . \
   -x "dist/*" \
   -x "check-setup.sh" \
   -x "package-extension.sh" \
+  -x "package.json" \
+  -x "package-lock.json" \
   -x "manifest-firefox.json" \
   -x "*FIREFOX*" \
   -x "CHANGELOG.md" \
@@ -105,6 +107,8 @@ if [ -f "manifest-firefox.json" ]; then
       -x "dist/*" \
       -x "check-setup.sh" \
       -x "package-extension.sh" \
+      -x "package.json" \
+      -x "package-lock.json" \
       -x "manifest-chrome-backup.json" \
       -x "manifest-firefox.json" \
       -x "*CHROME*" \
