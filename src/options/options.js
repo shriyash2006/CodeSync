@@ -1,7 +1,9 @@
 /**
  * CodeSync Settings / Options Controller
+ * Cross-browser compatible (Chrome & Firefox)
  */
 import { MESSAGE_ACTIONS, STORAGE_KEYS } from '../utils/constants.js';
+import { runtime } from '../utils/browser-polyfill.js';
 import { storage } from '../storage/storage.js';
 
 document.addEventListener('DOMContentLoaded', async () => {
@@ -94,7 +96,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   // 2. Load Configuration and Auth State
   async function loadState() {
-    chrome.runtime.sendMessage({ action: MESSAGE_ACTIONS.GET_STATUS }, (response) => {
+    runtime.sendMessage({ action: MESSAGE_ACTIONS.GET_STATUS }, (response) => {
       if (!response || !response.success) return;
 
       const { auth, config } = response;
@@ -154,7 +156,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     btnStartDeviceFlow.disabled = true;
     btnStartDeviceFlow.textContent = 'Requesting code...';
 
-    chrome.runtime.sendMessage(
+    runtime.sendMessage(
       { action: MESSAGE_ACTIONS.START_DEVICE_FLOW, clientId },
       (res) => {
         btnStartDeviceFlow.disabled = false;
@@ -194,7 +196,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     const pollIntervalMs = Math.max(interval * 1000, 5000);
 
     pollingIntervalId = setInterval(() => {
-      chrome.runtime.sendMessage(
+      runtime.sendMessage(
         { action: MESSAGE_ACTIONS.POLL_DEVICE_FLOW, clientId, deviceCode },
         (res) => {
           if (!res) return;
@@ -238,7 +240,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     btnSavePat.disabled = true;
     btnSavePat.textContent = 'Verifying...';
 
-    chrome.runtime.sendMessage(
+    runtime.sendMessage(
       { action: MESSAGE_ACTIONS.SET_PAT, token, expectedUsername: 'shriyash2006' },
       (res) => {
         btnSavePat.disabled = false;
@@ -258,7 +260,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   // 5. Disconnect GitHub
   btnDisconnect.addEventListener('click', () => {
-    chrome.runtime.sendMessage({ action: MESSAGE_ACTIONS.DISCONNECT_GITHUB }, () => {
+    runtime.sendMessage({ action: MESSAGE_ACTIONS.DISCONNECT_GITHUB }, () => {
       showNotice('success', 'Disconnected GitHub account.');
       loadState();
     });
@@ -280,7 +282,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     btnTestRepoAccess.disabled = true;
     btnTestRepoAccess.textContent = 'Validating...';
 
-    chrome.runtime.sendMessage({ action: MESSAGE_ACTIONS.VALIDATE_REPO, repoString }, (res) => {
+    runtime.sendMessage({ action: MESSAGE_ACTIONS.VALIDATE_REPO, repoString }, (res) => {
       btnTestRepoAccess.disabled = false;
       btnTestRepoAccess.textContent = 'Validate Repository Access';
 
@@ -309,7 +311,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     btnFetchHistorical.disabled = true;
     btnFetchHistorical.textContent = 'Fetching from LeetCode...';
 
-    chrome.runtime.sendMessage(
+    runtime.sendMessage(
       { action: MESSAGE_ACTIONS.FETCH_HISTORICAL_SUBMISSIONS, username, limit: 30 },
       (res) => {
         btnFetchHistorical.disabled = false;
@@ -406,7 +408,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     progressFill.style.width = '20%';
     progressText.textContent = `Starting sync for ${itemsToSync.length} solutions...`;
 
-    chrome.runtime.sendMessage(
+    runtime.sendMessage(
       { action: MESSAGE_ACTIONS.SYNC_HISTORICAL_BATCH, items: itemsToSync },
       (res) => {
         btnFetchHistorical.disabled = false;

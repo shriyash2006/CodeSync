@@ -1,8 +1,16 @@
 {
   "manifest_version": 3,
   "name": "CodeSync – LeetCode to GitHub",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "description": "Automatically synchronizes accepted LeetCode submissions directly to your GitHub repository with real Git commits.",
+  
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "codesync@shriyashsahu.dev",
+      "strict_min_version": "109.0"
+    }
+  },
+  
   "icons": {
     "16": "assets/icons/icon16.png",
     "32": "assets/icons/icon32.png",
@@ -24,7 +32,7 @@
     "open_in_tab": true
   },
   "background": {
-    "service_worker": "src/background/service-worker.js",
+    "scripts": ["src/background/service-worker.js"],
     "type": "module"
   },
   "permissions": [
@@ -48,8 +56,7 @@
       "js": [
         "src/content/injected-interceptor.js"
       ],
-      "run_at": "document_start",
-      "world": "MAIN"
+      "run_at": "document_start"
     },
     {
       "matches": [

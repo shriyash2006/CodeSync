@@ -2,8 +2,10 @@
  * CodeSync Isolated Content Script
  * Listens for interceptor events, shows toast notifications, observes DOM for Accepted badges,
  * serves authenticated GraphQL queries from the LeetCode tab context, and adds a manual sync button.
+ * Cross-browser compatible (Chrome & Firefox)
  */
 import { MESSAGE_ACTIONS } from '../utils/constants.js';
+import { runtime } from '../utils/browser-polyfill.js';
 import { LeetCodeAdapter } from '../adapters/leetcode-adapter.js';
 import { SubmissionDetector } from './submission-detector.js';
 
@@ -18,7 +20,7 @@ import { SubmissionDetector } from './submission-detector.js';
   let lastProcessedTime = 0;
 
   // Listen for messages from background service worker (e.g. delegating authenticated GraphQL queries)
-  chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
+  runtime.onMessage.addListener((request, sender, sendResponse) => {
     if (request && request.action === 'FETCH_SUBMISSION_DETAILS') {
       leetcodeAdapter.getSubmissionDetails(request.submissionId)
         .then((details) => sendResponse({ success: true, details }))
@@ -158,16 +160,16 @@ import { SubmissionDetector } from './submission-detector.js';
       const enriched = await detector.enrichSubmission(detail);
 
       // Send to background service worker - it will handle everything automatically
-      chrome.runtime.sendMessage(
+      runtime.sendMessage(
         {
           action: MESSAGE_ACTIONS.SUBMISSION_DETECTED,
           submission: enriched
         },
         (response) => {
-          if (chrome.runtime.lastError) {
+          if (runtime.lastError) {
             showToast({
               title: 'CodeSync: Background Sync Failed',
-              message: chrome.runtime.lastError.message,
+              message: runtime.lastError.message,
               type: 'error',
               duration: 8000
             });

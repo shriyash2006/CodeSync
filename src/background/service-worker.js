@@ -2,8 +2,10 @@
  * CodeSync Background Service Worker (Manifest V3)
  * Handles lifecycle events, message dispatching, GitHub sync, and auth polling.
  * Implements persistent queue for service worker restart resilience.
+ * Cross-browser compatible (Chrome & Firefox)
  */
 import { MESSAGE_ACTIONS, DEFAULT_CONFIG, SYNC_STATES } from '../utils/constants.js';
+import { runtime, alarms, tabs, scripting } from '../utils/browser-polyfill.js';
 import { storage } from '../storage/storage.js';
 import { GitHubAdapter } from '../adapters/github-adapter.js';
 import { LeetCodeAdapter } from '../adapters/leetcode-adapter.js';
@@ -22,7 +24,7 @@ const queueManager = new QueueManager();
 const notificationManager = new NotificationManager();
 
 // Lifecycle initialization
-chrome.runtime.onInstalled.addListener(async (details) => {
+runtime.onInstalled.addListener(async (details) => {
   logger.info(`Extension installed/updated. Reason: ${details.reason}`);
   const currentConfig = await storage.getConfig();
   if (!currentConfig || Object.keys(currentConfig).length === 0) {
@@ -34,14 +36,14 @@ chrome.runtime.onInstalled.addListener(async (details) => {
 });
 
 // Process queue on service worker startup
-chrome.runtime.onStartup.addListener(async () => {
+runtime.onStartup.addListener(async () => {
   logger.info('Service worker started, processing pending queue');
   processQueue();
 });
 
 // Set up alarm for periodic queue processing (every 2 minutes)
-chrome.alarms.create('processQueue', { periodInMinutes: 2 });
-chrome.alarms.onAlarm.addListener((alarm) => {
+alarms.create('processQueue', { periodInMinutes: 2 });
+alarms.onAlarm.addListener((alarm) => {
   if (alarm.name === 'processQueue') {
     logger.info('Alarm triggered: processing queue');
     processQueue();
@@ -191,7 +193,7 @@ function isRetryableError(error) {
 }
 
 // Central Message Dispatcher
-chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+runtime.onMessage.addListener((message, sender, sendResponse) => {
   handleMessage(message, sender)
     .then((result) => sendResponse(result))
     .catch((err) => {
@@ -351,23 +353,23 @@ async function handleMessage(message, sender) {
       // Query open LeetCode tabs or open a background tab to carry authenticated session
       let openTabs = [];
       try {
-        openTabs = await chrome.tabs.query({ url: '*://*.leetcode.com/*' });
+        openTabs = await tabs.query({ url: '*://*.leetcode.com/*' });
       } catch {}
 
       let temporaryTab = null;
       if (!openTabs || openTabs.length === 0) {
         try {
-          temporaryTab = await chrome.tabs.create({ url: 'https://leetcode.com', active: false });
+          temporaryTab = await tabs.create({ url: 'https://leetcode.com', active: false });
           await new Promise((resolve) => {
             const listener = (tabId, info) => {
               if (tabId === temporaryTab.id && info.status === 'complete') {
-                chrome.tabs.onUpdated.removeListener(listener);
+                tabs.onUpdated.removeListener(listener);
                 resolve();
               }
             };
-            chrome.tabs.onUpdated.addListener(listener);
+            tabs.onUpdated.addListener(listener);
             setTimeout(() => {
-              chrome.tabs.onUpdated.removeListener(listener);
+              tabs.onUpdated.removeListener(listener);
               resolve();
             }, 6000);
           });
@@ -444,7 +446,7 @@ async function handleMessage(message, sender) {
       } finally {
         if (temporaryTab) {
           try {
-            await chrome.tabs.remove(temporaryTab.id);
+            await tabs.remove(temporaryTab.id);
           } catch {}
         }
       }
@@ -509,8 +511,9 @@ async function getAuthenticatedSubmissionDetails(submissionId, openTabs = []) {
     if (!tab || !tab.id) continue;
     try {
       const tabRes = await new Promise((resolve) => {
-        chrome.tabs.sendMessage(tab.id, { action: 'FETCH_SUBMISSION_DETAILS', submissionId: numericId }, (r) => {
-          if (chrome.runtime.lastError || !r) resolve(null);
+        tabs.sendMessage(tab.id, { action: 'FETCH_SUBMISSION_DETAILS', submissionId: numericId }, (r) => {
+          const lastErr = typeof chrome !== 'undefined' && chrome.runtime ? chrome.runtime.lastError : null;
+          if (lastErr || !r) resolve(null);
           else resolve(r.details || null);
         });
       });
@@ -518,11 +521,11 @@ async function getAuthenticatedSubmissionDetails(submissionId, openTabs = []) {
     } catch {}
   }
 
-  // 2. Query open LeetCode tabs via chrome.scripting.executeScript (direct same-origin fetch)
+  // 2. Query open LeetCode tabs via scripting.executeScript (direct same-origin fetch)
   for (const tab of openTabs) {
     if (!tab || !tab.id) continue;
     try {
-      const injection = await chrome.scripting.executeScript({
+      const injection = await scripting.executeScript({
         target: { tabId: tab.id },
         func: async (subId) => {
           const query = `

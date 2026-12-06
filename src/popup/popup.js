@@ -1,7 +1,9 @@
 /**
  * CodeSync Popup Logic
+ * Cross-browser compatible (Chrome & Firefox)
  */
 import { MESSAGE_ACTIONS, STORAGE_KEYS } from '../utils/constants.js';
+import { runtime, tabs } from '../utils/browser-polyfill.js';
 import { storage } from '../storage/storage.js';
 
 document.addEventListener('DOMContentLoaded', async () => {
@@ -51,8 +53,8 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
 
   // Fetch Status from Service Worker
-  chrome.runtime.sendMessage({ action: MESSAGE_ACTIONS.GET_STATUS }, (response) => {
-    if (chrome.runtime.lastError || !response || !response.success) {
+  runtime.sendMessage({ action: MESSAGE_ACTIONS.GET_STATUS }, (response) => {
+    if (runtime.lastError || !response || !response.success) {
       updateBanner('error', 'Service worker unavailable.');
       return;
     }
@@ -155,21 +157,36 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   // Action Buttons
   btnHistoricalSync.addEventListener('click', () => {
-    chrome.runtime.openOptionsPage ? chrome.runtime.openOptionsPage() : window.open('../options/options.html#historical');
+    const hasOptionsPage = runtime.openOptionsPage;
+    if (hasOptionsPage) {
+      runtime.openOptionsPage();
+    } else {
+      tabs.create({ url: '../options/options.html#historical' });
+    }
   });
 
   btnOpenRepo.addEventListener('click', async () => {
     const config = await storage.getConfig();
     const repo = config.repository || 'shriyash2006/Leetcode-Solutions';
-    chrome.tabs.create({ url: `https://github.com/${repo}` });
+    tabs.create({ url: `https://github.com/${repo}` });
   });
 
   openSettings.addEventListener('click', () => {
-    chrome.runtime.openOptionsPage ? chrome.runtime.openOptionsPage() : window.open('../options/options.html');
+    const hasOptionsPage = runtime.openOptionsPage;
+    if (hasOptionsPage) {
+      runtime.openOptionsPage();
+    } else {
+      tabs.create({ url: '../options/options.html' });
+    }
   });
 
   linkOptions.addEventListener('click', (e) => {
     e.preventDefault();
-    chrome.runtime.openOptionsPage ? chrome.runtime.openOptionsPage() : window.open('../options/options.html');
+    const hasOptionsPage = runtime.openOptionsPage;
+    if (hasOptionsPage) {
+      runtime.openOptionsPage();
+    } else {
+      tabs.create({ url: '../options/options.html' });
+    }
   });
 });

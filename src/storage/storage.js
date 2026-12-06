@@ -1,21 +1,24 @@
 /**
  * CodeSync Storage Abstraction
- * Handles chrome.storage.local with in-memory fallback for testing.
+ * Handles browser.storage.local with in-memory fallback for testing.
+ * Cross-browser compatible (Chrome & Firefox)
  */
-import { DEFAULT_CONFIG, STORAGE_KEYS } from '../utils/constants.js';
+import { storage as browserStorage } from './browser-polyfill.js';
+import { DEFAULT_CONFIG, STORAGE_KEYS } from './constants.js';
 
 // In-memory fallback map for unit tests / non-extension environments
 const memoryStore = new Map();
 
-const hasChromeStorage = () =>
-  typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local;
+const hasExtensionStorage = () =>
+  typeof browserStorage !== 'undefined' && browserStorage && browserStorage.local;
 
 export const storage = {
   async get(key, defaultValue = null) {
-    if (hasChromeStorage()) {
+    if (hasExtensionStorage()) {
       return new Promise((resolve) => {
-        chrome.storage.local.get([key], (result) => {
-          if (chrome.runtime.lastError) {
+        browserStorage.local.get([key], (result) => {
+          const lastErr = typeof chrome !== 'undefined' && chrome.runtime ? chrome.runtime.lastError : null;
+          if (lastErr) {
             resolve(defaultValue);
           } else {
             resolve(result[key] !== undefined ? result[key] : defaultValue);
@@ -27,11 +30,12 @@ export const storage = {
   },
 
   async set(key, value) {
-    if (hasChromeStorage()) {
+    if (hasExtensionStorage()) {
       return new Promise((resolve, reject) => {
-        chrome.storage.local.set({ [key]: value }, () => {
-          if (chrome.runtime.lastError) {
-            reject(new Error(chrome.runtime.lastError.message));
+        browserStorage.local.set({ [key]: value }, () => {
+          const lastErr = typeof chrome !== 'undefined' && chrome.runtime ? chrome.runtime.lastError : null;
+          if (lastErr) {
+            reject(new Error(lastErr.message));
           } else {
             resolve();
           }
@@ -42,11 +46,12 @@ export const storage = {
   },
 
   async remove(key) {
-    if (hasChromeStorage()) {
+    if (hasExtensionStorage()) {
       return new Promise((resolve, reject) => {
-        chrome.storage.local.remove([key], () => {
-          if (chrome.runtime.lastError) {
-            reject(new Error(chrome.runtime.lastError.message));
+        browserStorage.local.remove([key], () => {
+          const lastErr = typeof chrome !== 'undefined' && chrome.runtime ? chrome.runtime.lastError : null;
+          if (lastErr) {
+            reject(new Error(lastErr.message));
           } else {
             resolve();
           }
@@ -57,11 +62,12 @@ export const storage = {
   },
 
   async clear() {
-    if (hasChromeStorage()) {
+    if (hasExtensionStorage()) {
       return new Promise((resolve, reject) => {
-        chrome.storage.local.clear(() => {
-          if (chrome.runtime.lastError) {
-            reject(new Error(chrome.runtime.lastError.message));
+        browserStorage.local.clear(() => {
+          const lastErr = typeof chrome !== 'undefined' && chrome.runtime ? chrome.runtime.lastError : null;
+          if (lastErr) {
+            reject(new Error(lastErr.message));
           } else {
             resolve();
           }
