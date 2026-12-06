@@ -121,3 +121,4 @@ for (const size of sizes) {
   fs.writeFileSync(path.join(__dirname, `icon${size}.png`), png);
   console.log(`Generated icon${size}.png`);
 }
+

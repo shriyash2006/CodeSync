@@ -1,0 +1,93 @@
+{
+  "manifest_version": 3,
+  "name": "CodeSync – LeetCode to GitHub",
+  "version": "2.0.0",
+  "description": "Automatically synchronizes accepted LeetCode submissions directly to your GitHub repository with real Git commits.",
+  
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "codesync@shriyashsahu.dev",
+      "strict_min_version": "115.0"
+    }
+  },
+  
+  "icons": {
+    "16": "assets/icons/icon16.png",
+    "32": "assets/icons/icon32.png",
+    "48": "assets/icons/icon48.png",
+    "128": "assets/icons/icon128.png"
+  },
+  
+  "action": {
+    "default_popup": "src/popup/popup.html",
+    "default_icon": {
+      "16": "assets/icons/icon16.png",
+      "32": "assets/icons/icon32.png",
+      "48": "assets/icons/icon48.png",
+      "128": "assets/icons/icon128.png"
+    },
+    "default_title": "CodeSync – LeetCode to GitHub"
+  },
+  
+  "options_ui": {
+    "page": "src/options/options.html",
+    "open_in_tab": true
+  },
+  
+  "background": {
+    "scripts": ["src/background/service-worker.js"],
+    "type": "module"
+  },
+  
+  "permissions": [
+    "storage",
+    "tabs",
+    "scripting",
+    "cookies",
+    "notifications",
+    "alarms"
+  ],
+  
+  "host_permissions": [
+    "https://leetcode.com/*",
+    "https://api.github.com/*",
+    "https://github.com/*"
+  ],
+  
+  "content_scripts": [
+    {
+      "matches": [
+        "https://leetcode.com/problems/*"
+      ],
+      "js": [
+        "src/content/injected-interceptor.js"
+      ],
+      "run_at": "document_start"
+    },
+    {
+      "matches": [
+        "https://leetcode.com/*"
+      ],
+      "js": [
+        "src/content/leetcode-content.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ],
+  
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "src/content/injected-interceptor.js",
+        "assets/icons/*"
+      ],
+      "matches": [
+        "https://leetcode.com/*"
+      ]
+    }
+  ],
+  
+  "content_security_policy": {
+    "extension_pages": "script-src 'self'; object-src 'self';"
+  }
+}
