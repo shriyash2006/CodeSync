@@ -1,5 +1,15 @@
 # Dependencies
 node_modules/
+package-lock.json
+yarn.lock
+pnpm-lock.yaml
+
+# Build / Distribution
+dist/
+build/
+*.zip
+*.crx
+*.xpi
 
 # OS / Editor files
 .DS_Store
@@ -8,8 +18,49 @@ Thumbs.db
 *.swo
 .vscode/
 .idea/
+*.code-workspace
 
 # Logs
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
+*.log
+
+# Environment / Secrets
+.env
+.env.local
+.env.*.local
+*.pem
+*.key
+secrets/
+credentials/
+
+# Testing
+coverage/
+.nyc_output/
+test-results/
+
+# Temporary files
+*.tmp
+*.temp
+.cache/
+
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+
+# Windows
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+
+# Web store assets (don't commit store screenshots/assets)
+store-assets/
+screenshots/
+promotional/
+
+# Personal notes
+TODO.txt
+NOTES.md
+PRIVATE.md
